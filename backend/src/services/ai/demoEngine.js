@@ -5,12 +5,15 @@
  * actually talk, including Indian English ("tyre", "bonnet", "windscreen").
  */
 
+import { toEnglishTokens } from './multilingual.js';
+
 const NUM_WORDS = {
   zero: 0, oh: 0, one: 1, two: 2, to: 2, too: 2, three: 3, four: 4, for: 4, five: 5, six: 6, seven: 7, eight: 8, ate: 8, nine: 9,
   ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
 };
 const TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
-const ROW_WORDS = { a: 'A', ay: 'A', eh: 'A', b: 'B', bee: 'B', be: 'B', c: 'C', see: 'C', sea: 'C', d: 'D', dee: 'D', e: 'E', ee: 'E', f: 'F', eff: 'F', ef: 'F' };
+const ROW_WORDS = { a: 'A', ay: 'A', eh: 'A', b: 'B', bee: 'B', be: 'B', c: 'C', see: 'C', sea: 'C', d: 'D', dee: 'D', e: 'E', ee: 'E', f: 'F', eff: 'F', ef: 'F',
+  alpha: 'A', bravo: 'B', charlie: 'C', delta: 'D', echo: 'E', foxtrot: 'F' };
 
 /** "twenty eight forty seven" -> "2847", "row b position twelve" -> "row b position 12" */
 function wordsToDigits(text) {
@@ -56,7 +59,9 @@ function wordsToDigits(text) {
 }
 
 function normalise(raw) {
-  let t = ` ${String(raw || '')} `
+  let t = ` ${toEnglishTokens(raw)} `
+    .replace(/(\d),(?=\d{3}\b)/g, '$1')
+    .replace(/([A-Za-z])([,.;!?])/g, '$1 $2')
     .replace(/[“”"]/g, ' ')
     .replace(/(\d)\s*-\s*(\d)/g, '$1$2')
     .replace(/\s+/g, ' ');
@@ -73,7 +78,7 @@ function normalise(raw) {
 function extractVehicleId(text, known = []) {
   const knownSet = new Set(known);
   const patterns = [
-    /\b(?:vehicle|stock|unit|car|suv|sedan|hatchback|tag|number)\s*(?:number|no\.?|id|#)?\s*[:#-]?\s*#?\s*(\d{3,6})\b/i,
+    /\b(?:vehicle|stock|unit|car|suv|sedan|hatchback|tag|number)\s*(?:number|no\.?|id|#)?\s*(?:is\s+)?[:#-]?\s*#?\s*(\d{3,6})\b/i,
     /#\s*(\d{3,6})\b/,
   ];
   for (const re of patterns) {
@@ -81,8 +86,9 @@ function extractVehicleId(text, known = []) {
     if (m) return { value: m[1], inferred: false };
   }
   // fall back to any 3–6 digit number that is a known stock number
-  const nums = [...text.matchAll(/\b(\d{3,6})\b/g)].map((m) => m[1]);
-  const knownHit = nums.find((n) => knownSet.has(n));
+  const nums = [...text.matchAll(/\b(\d{3,6})\b(?!\s*(?:%|percent|km|kms|kilometres|kilometers))/g)].map((m) => m[1]);
+  const joined = [...text.matchAll(/\d+(?:\s\d+)+/g)].map((m) => m[0].replace(/\s/g, '')).filter((n) => knownSet.has(n));
+  const knownHit = joined[0] || nums.find((n) => knownSet.has(n));
   if (knownHit) return { value: knownHit, inferred: true };
   const plausible = nums.find((n) => !/^(19|20)\d{2}$/.test(n) && n.length === 4);
   if (plausible) return { value: plausible, inferred: true };
@@ -94,12 +100,20 @@ function rowFrom(word) {
 }
 
 function extractLocation(text) {
-  const rowWord = '(a|b|c|d|e|f|ay|bee|be|see|sea|dee|ee|eff|ef)';
+  const rowWord = '(a|b|c|d|e|f|ay|bee|be|see|sea|dee|ee|eff|ef|alpha|bravo|charlie|delta|echo|foxtrot)';
   const pos = '(\\d{1,2})';
   const patterns = [
     [new RegExp(`\\brow\\s+${rowWord}\\b[\\s,]*(?:(?:at|in|on)\\s+)?(?:position|pos|spot|slot|space|stall|bay|number|no\\.?)?\\s*#?\\s*${pos}\\b`, 'i'), 1, 2],
     [new RegExp(`\\b(?:position|spot|slot|stall|space)\\s+${pos}\\s*(?:,|in|of|on)?\\s*row\\s+${rowWord}\\b`, 'i'), 2, 1],
     [new RegExp(`\\b(?:position|spot|slot|stall|space|parked at|parked in|at|in|to)\\s+([a-f])\\s*-?\\s*${pos}\\b`, 'i'), 1, 2],
+    // "B row, 12" / "bee row in position 12"
+    [new RegExp(`\\b${rowWord}\\s+row\\b[\\s,]*(?:(?:at|in|on)\\s+)?(?:position|pos|spot|slot|space|stall|bay|number|no\\.?)?\\s*#?\\s*${pos}\\b`, 'i'), 1, 2],
+    // spoken letter names after a context word: "at bee 12", "parked in see five"
+    [new RegExp(`\\b(?:position|spot|slot|stall|space|parked|at|in|on|to)\\s+${rowWord}\\s*-?\\s*${pos}\\b(?!\\s*(?:%|percent|km|inch|cm|mm))`, 'i'), 1, 2],
+    // bare formats: "B12", "B 12", "b-12" (A only when attached, so "a 12 percent" is not a location)
+    [/(?<![\w#])([b-fB-F])\s*-?\s*(\d{1,2})\b(?!\s*(?:%|percent|km|inch|cm|mm))/, 1, 2],
+    [/(?<![\w#])([aA])-?(\d{1,2})\b(?!\s*(?:%|percent|km|inch|cm|mm))/, 1, 2],
+    [/\b(bee|dee|eff|ay|alpha|bravo|charlie|delta|echo|foxtrot)\s*-?\s*(\d{1,2})\b(?!\s*(?:%|percent|km|inch|cm|mm))/i, 1, 2],
     [new RegExp(`\\brow\\s+${rowWord}\\b`, 'i'), 1, null],
   ];
   for (const [re, ri, pi] of patterns) {
@@ -137,6 +151,7 @@ const AREA_PATTERNS = [
   { re: /\b(brakes?|brake pads?|brake discs?|engine|clutch|gearbox|suspension|steering|coolant|exhaust|horn|ac|air ?con(?:ditioning|ditioner)?|wipers?)\b/i, build: (m) => m[1].toLowerCase().replace(/^air ?con.*/, 'ac') },
   { re: /\b(seats?|dashboard|dash|upholstery|carpet|headliner|infotainment|touchscreen|console|interior|cabin|steering wheel)\b/i, build: (m) => m[1].toLowerCase().replace(/^dash$/, 'dashboard') },
   { re: /\b(fuel|tank)\b/i, build: () => 'fuel' },
+  { re: /\b(glass)\b/i, build: () => 'windshield' },
 ];
 
 const CONDITION_PATTERNS = [

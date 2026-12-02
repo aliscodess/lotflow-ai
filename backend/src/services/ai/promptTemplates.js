@@ -27,10 +27,22 @@ Rules:
 - Lot rows are A to F and positions are 1 to 12. Never invent a vehicle number, location or issue that was not spoken.
 - Use short lowercase area names such as "front bumper", "left rear tyre", "windshield", "12v battery".
 - Keep the associate's wording for descriptions when it is clear ("minor scratch", "low pressure").
+- The observation can be in ANY language or script (English, Hindi, Kannada, Tamil, Telugu, Marathi, Bengali, etc.), a mix of
+  languages (Hinglish, Kanglish), and in ANY order or wording. It is raw speech-to-text, so expect missing punctuation,
+  misheard words and spoken numbers. Understand the meaning; never require a fixed phrase or pattern.
+- Always write the JSON keys, enum values, "area" and "description" in short English, whatever language was spoken.
+- Convert spoken numbers in any language or script to ASCII digits. Digits that were split up ("28 47", "two eight four seven")
+  are ONE stock number. Row letters may be spelled out or transcribed phonetically (bee = B, see = C, dee = D, eff = F, or in a
+  native script such as बी, ಬಿ) and may come before or after the number ("B12", "12 in row B").
+- The inventory list, when given, is only for resolving an unclear stock number. Never use it to invent one.
 
 Example
 Observation: "Vehicle 2847 is in row B, position 12. There is a scratch on the front bumper and the left rear tire looks low. Send it for inspection."
-Output: {"vehicleId":"2847","location":{"row":"B","position":12},"issues":[{"area":"front bumper","description":"minor scratch","severity":"low"},{"area":"left rear tire","description":"low pressure","severity":"medium"}],"action":"inspection_required","priority":"medium","fuelLevel":null,"batteryLevel":null,"notes":"","confidence":0.96}`;
+Output: {"vehicleId":"2847","location":{"row":"B","position":12},"issues":[{"area":"front bumper","description":"minor scratch","severity":"low"},{"area":"left rear tire","description":"low pressure","severity":"medium"}],"action":"inspection_required","priority":"medium","fuelLevel":null,"batteryLevel":null,"notes":"","confidence":0.96}
+
+Example (Hinglish)
+Observation: "gaadi 2093 E 11 mein hai, driver side darwaze pe bada dent hai aur AC thanda nahi kar raha, service pe bhejo"
+Output: {"vehicleId":"2093","location":{"row":"E","position":11},"issues":[{"area":"right door","description":"large dent","severity":"medium"},{"area":"ac","description":"not cooling","severity":"medium"}],"action":"service_required","priority":"medium","fuelLevel":null,"batteryLevel":null,"notes":"","confidence":0.95}`;
 
 export function observationUser(transcript, ctx = {}) {
   const known = ctx.knownVehicleIds?.length ? `\nStock numbers currently in inventory (for disambiguation only): ${ctx.knownVehicleIds.join(', ')}` : '';

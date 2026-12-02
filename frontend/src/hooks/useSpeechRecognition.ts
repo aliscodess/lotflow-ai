@@ -36,6 +36,7 @@ const ERRORS: Record<string, string> = {
   'no-speech': 'No speech was heard. Tap the microphone and try again.',
   'audio-capture': 'No microphone was found. Connect one, or type the observation instead.',
   network: 'Speech recognition needs an internet connection. Type the observation instead.',
+  'language-not-supported': 'This browser cannot recognise the selected language. Pick another language, or type the observation instead.',
   aborted: '',
 };
 

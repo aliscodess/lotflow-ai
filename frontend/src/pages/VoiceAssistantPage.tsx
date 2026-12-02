@@ -20,6 +20,30 @@ const ACTIONS = [
   ['hold', 'Put on hold'],
   ['mark_sold', 'Mark as sold'],
 ] as const;
+// Browsers recognise one language at a time, so the associate picks the one they will speak.
+const SPEECH_LANGS: [string, string][] = [
+  ['en-IN', 'English (India)'],
+  ['hi-IN', 'हिन्दी (Hindi)'],
+  ['kn-IN', 'ಕನ್ನಡ (Kannada)'],
+  ['ta-IN', 'தமிழ் (Tamil)'],
+  ['te-IN', 'తెలుగు (Telugu)'],
+  ['mr-IN', 'मराठी (Marathi)'],
+  ['bn-IN', 'বাংলা (Bengali)'],
+  ['gu-IN', 'ગુજરાતી (Gujarati)'],
+  ['ml-IN', 'മലയാളം (Malayalam)'],
+  ['pa-IN', 'ਪੰਜਾਬੀ (Punjabi)'],
+  ['en-US', 'English (US)'],
+];
+const LANG_KEY = 'lotflow.speechLang';
+function initialLang() {
+  try {
+    const saved = localStorage.getItem(LANG_KEY);
+    if (saved && SPEECH_LANGS.some(([c]) => c === saved)) return saved;
+  } catch {
+    /* storage unavailable */
+  }
+  return 'en-IN';
+}
 const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const SEVERITY_STYLE = { low: 'bg-[#3a4350] text-[#d4dae2]', medium: 'bg-warn/20 text-[#ffb547]', high: 'bg-bad/25 text-[#ff8a8d]' };
 const HIGHLIGHT_STYLE: Record<string, string> = {
@@ -71,7 +95,8 @@ function HighlightedTranscript({ text, highlights }: { text: string; highlights:
 
 export default function VoiceAssistantPage() {
   const { push } = useToast();
-  const speech = useSpeechRecognition('en-IN');
+  const [lang, setLang] = useState(initialLang);
+  const speech = useSpeechRecognition(lang);
   const samples = useApi(() => api.voiceSamples(), []);
   const recent = useApi(() => api.voiceRecent(), []);
   useLiveRefresh(['activity:new', 'system:reset'], recent.refetch);
@@ -239,6 +264,29 @@ export default function VoiceAssistantPage() {
                   </div>
                   <p className="mt-5 text-[15px] font-medium">{listening ? 'Listening…' : 'Tap to speak'}</p>
                   <p className="text-sm text-[#8b95a3]">{listening ? 'Tap again when you are done' : 'Hands-free: speak naturally, the way you would on a radio'}</p>
+                  <label className="mt-3 flex items-center gap-2 text-sm text-[#8b95a3]">
+                    <span>Speaking</span>
+                    <select
+                      value={lang}
+                      disabled={listening}
+                      onChange={(e) => {
+                        setLang(e.target.value);
+                        try {
+                          localStorage.setItem(LANG_KEY, e.target.value);
+                        } catch {
+                          /* storage unavailable */
+                        }
+                      }}
+                      aria-label="Speech language"
+                      className="h-9 rounded-lg border border-white/10 bg-black/30 px-2 text-sm text-white focus:border-paint/60 focus:outline-none disabled:opacity-50"
+                    >
+                      {SPEECH_LANGS.map(([code, label]) => (
+                        <option key={code} value={code}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                   <div className="mt-4 w-full max-w-sm">
                     <Waveform active={listening} level={speech.level} />
                   </div>
