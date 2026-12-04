@@ -4,6 +4,8 @@
 
 > Speak what you see. LotFlow handles the rest.
 
+**🚀 Live demo: <https://lotflow-ai.vercel.app/>**  (click *Continue as Lot Associate / Manager / Service Advisor*, no sign-up needed)
+
 LotFlow turns real-world dealership observations into structured inventory updates, proactive service actions, operational recommendations and customer communication. A lot associate walks the lot with a phone, describes what they see, optionally snaps a photo, and LotFlow updates the vehicle, opens an inspection, finds a bay and technician, resolves missing parts across stores, alerts the manager and keeps the customer informed, live.
 
 Built for **Tekion's Tek Qubit challenge**.
@@ -12,22 +14,102 @@ Built for **Tekion's Tek Qubit challenge**.
 
 ## Contents
 
-1. [Problem](#problem)
-2. [Solution](#solution)
-3. [Why LotFlow?](#why-lotflow)
-4. [Key features](#key-features)
-5. [Architecture](#architecture)
-6. [Tech stack](#tech-stack)
-7. [Database schema](#database-schema)
-8. [AI workflow](#ai-workflow)
-9. [Demo flow (3–5 minutes)](#demo-flow-35-minutes)
-10. [Local setup: step by step](#local-setup-step-by-step)
-11. [Environment variables](#environment-variables)
-12. [Deployment (Vercel + Render + MongoDB Atlas)](#deployment-vercel--render--mongodb-atlas)
-13. [API reference](#api-reference)
-14. [Project structure](#project-structure)
-15. [Troubleshooting](#troubleshooting)
-16. [Future scope](#future-scope)
+1. [Quick start](#quick-start)
+2. [Demo flow (3–5 minutes)](#demo-flow-35-minutes)
+3. [Prompts to speak](#prompts-to-speak)
+4. [Problem](#problem)
+5. [Solution](#solution)
+6. [Why LotFlow?](#why-lotflow)
+7. [Key features](#key-features)
+8. [Architecture](#architecture)
+9. [Tech stack](#tech-stack)
+10. [Database schema](#database-schema)
+11. [AI workflow](#ai-workflow)
+12. [Multilingual voice input](#multilingual-voice-input)
+13. [Local setup: step by step](#local-setup-step-by-step)
+14. [Environment variables](#environment-variables)
+15. [Deployment (Vercel + Render + MongoDB Atlas)](#deployment-vercel--render--mongodb-atlas)
+16. [API reference](#api-reference)
+17. [Project structure](#project-structure)
+18. [Saving changes to GitHub](#saving-changes-to-github)
+19. [Troubleshooting](#troubleshooting)
+20. [Future scope](#future-scope)
+
+---
+
+## Quick start
+
+**Just want to try it?** Open the deployed app: **<https://lotflow-ai.vercel.app/>**. Use Chrome or Edge for voice. (The free backend can take up to a minute to wake up on the first visit.)
+
+**Want to run it yourself?** You need **Node.js 20+** and **Chrome or Edge** (for voice). No database install is required.
+
+```bash
+cd lotflow
+npm run install:all                 # installs root, backend and frontend
+cp backend/.env.example backend/.env        # Windows PowerShell: Copy-Item backend\.env.example backend\.env
+cp frontend/.env.example frontend/.env      # Windows PowerShell: Copy-Item frontend\.env.example frontend\.env
+npm run dev:memory                  # API on :5000 + web app on :5173, in-memory database, auto-seeded
+```
+
+1. *(Recommended, before the first run)* Edit `backend/.env` and set `JWT_SECRET` and `JWT_REFRESH_SECRET` (generate each with
+   `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`). Locally the app still runs without them, but you are logged out on every restart. They are required in production.
+2. Open **<http://localhost:5173>** and click **Continue as Lot Associate** (or Manager / Service Advisor).
+3. Open the **Voice Lot Assistant**, choose your language in the **Speaking** dropdown, tap the mic and speak.
+   Not able to use a mic? Use **Type instead** or tap a sample chip.
+
+Full instructions, MongoDB options, deployment and troubleshooting are below.
+
+---
+
+## Demo flow (3–5 minutes)
+
+Start from a fresh dataset: sign in as Manager → profile menu (top right) → **Reset demo data**.
+
+1. **Lot Associate.** On the login page click **Continue as Lot Associate**. You land on the Voice Lot Assistant (works best on a phone or a narrow window).
+2. Tap the microphone and say, or tap the **Damage + inspection** sample:
+   > "Vehicle 2847 is in row B position 12. There is a scratch on the front bumper and the left rear tire looks low. Send it for inspection."
+3. LotFlow shows *Processing observation…* then **I understood**: vehicle #2847 (2024 Mahindra XUV700), Row B → Position 12 (moved from A4), front bumper → minor scratch (low), left rear tire → low pressure (medium), action *Inspection required*, health 99 → 81. Click **Confirm update**: ✓ Vehicle updated ✓ Inspection task created ✓ Service team notified.
+4. **Manager.** Profile menu → *Switch demo role → Manager* (or open a second browser window signed in as Manager before step 2 to watch it arrive live). The dashboard shows **Vehicle #2847 requires inspection** with a recommended bay, technician and time. Open the lot map: #2847 now sits in B12 in amber. Open the vehicle to show the health breakdown and activity timeline.
+5. **Service Advisor.** Switch to Service Advisor → **Service → Inspections** → **Create repair order** on #2847. LotFlow assigns a bay and technician and opens the repair order.
+6. In *Common parts for this model*, click **Front brake pad set**. Shortage detected: Whitefield 0, Koramangala 0, **Hebbal 12 available**. The AI recommends *Transfer 1 unit from Store C (Hebbal), 12 km, about 2 hours* with the alternative *Reschedule job* to a later slot via the scheduled 11:00 / 15:30 parts run (exact times depend on when you run the demo).
+7. Click **Transfer part**: ✓ Part transfer requested ✓ Bay assigned ✓ Technician assigned ✓ Customer status updated.
+8. Go to **Bays & schedule** to show the Gantt and the **AI scheduling recommendation** (reassign the technician on leave, defer the AC-compressor job until its part arrives, schedule the urgent brake job). Click **Apply recommendation** and point at idle time before → after.
+9. **Customer.** Open **Customers → Rohan Mehta → Open customer view** (or `/track/LF2847`): *Repair scheduled* with the estimated completion time.
+10. **Multilingual (optional).** Back on the Voice Assistant choose **हिन्दी (Hindi)** in the *Speaking* dropdown and say, or type, *"गाड़ी 2847 रो बी पोजीशन 12 पर है, आगे के बंपर पर स्क्रैच है, इंस्पेक्शन के लिए भेजो"*. The same card appears.
+11. Optional extras: **Analytics** (#1732 is aging: 47 days vs 32 expected, 42% fewer photos, incomplete listing, back-row parking; apply the merchandising playbook), **AI actions** (apply any of the eight action types), **Sustainability**.
+
+## Prompts to speak
+
+Open the **Voice Lot Assistant**, pick your language in the **Speaking** dropdown, tap the mic and say one of these. Prefer not to speak? Paste the same sentence into **Type instead**, or tap a sample chip (the first four below are the built-in chips).
+
+### Built-in samples (English)
+
+| Chip | Say this | Result |
+| --- | --- | --- |
+| Damage + inspection | *"Vehicle 2847 is in row B position 12. There is a scratch on the front bumper and the left rear tire looks low. Send it for inspection."* | Moves #2847 to B12, logs 2 issues, opens an inspection |
+| Location check | *"Stock 1655 is parked at F7, looks good, front line ready."* | Moves #1655 to F7, marks it front-line ready |
+| EV charge | *"Car 2650 at D3, charge is 18 percent, needs a top up."* | Moves #2650 to D3, flags low charge |
+| Send to service | *"There is a dent on the driver side door of vehicle 2093 and the AC is not cooling. Send it to service."* | Logs door dent and AC fault, sends to service |
+
+### Say it your own way (no fixed format needed)
+
+Order, wording and phrasing are free. These all give the same result as the first sample:
+
+- *"2847 B12 front bumper scratch, send for inspection"*
+- *"Front bumper scratch, car 2847, row B spot 12"*
+- *"Stock number two eight four seven at bee twelve, left rear tyre is flat"*
+- *"B row, 12, vehicle 28 47, bumper scratched, needs inspection"*
+
+### Other languages
+
+| Select in dropdown | Say this | Understood as |
+| --- | --- | --- |
+| English (India) / Hinglish | *"Gaadi 2093 B row mein 12 number par, darwaze pe dent hai, service pe bhejo"* | #2093 · B12 · door dent · service |
+| हिन्दी (Hindi) | *"वाहन 2847 रो बी पोजीशन 12 पर है, आगे के बंपर पर स्क्रैच है, इंस्पेक्शन के लिए भेजो"* | #2847 · B12 · front bumper scratch · inspection |
+| हिन्दी (Hindi) | *"गाड़ी 1732 डी 3 पर खड़ी है, बाएं पिछले टायर में हवा कम है, इंस्पेक्शन के लिए भेजो"* | #1732 · D3 · left rear tyre low pressure · inspection |
+| ಕನ್ನಡ (Kannada) | *"ವಾಹನ 2847 ರೋ ಸಿ 5 ಟೈರ್ ಪಂಕ್ಚರ್ ಇದೆ ಸರ್ವಿಸ್ ಕಳುಹಿಸಿ"* | #2847 · C5 · tyre puncture · service |
+
+For Tamil, Telugu, Marathi and other languages see [Multilingual voice input](#multilingual-voice-input). Tips: speak the **stock number**, the **row and position**, then the **problem**, then what to do. Say digits one by one or together. Use a vehicle number that exists in the demo data (for example 2847, 1655, 2650, 2093 or 1732).
 
 ---
 
@@ -77,8 +159,8 @@ A single voice note ("*Vehicle 2847 is in row B position 12, scratch on the fron
 
 | Area | What it does |
 | --- | --- |
-| **Voice Lot Assistant** (hero) | Mobile-first push-to-talk using the browser's Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`, `en-IN`). Live transcript and waveform, "I understood" review card with highlighted entities, editable fields, health-score preview, photo capture/upload, typed fallback and one-tap sample observations. |
-| **AI extraction** | Provider-agnostic AI layer (Anthropic, OpenAI or Groq) with prompt templates, JSON extraction and zod validation. Without a key, a deterministic rules engine tuned for Indian-English lot talk ("tyre", "bonnet", spoken numbers like "twenty eight forty seven") does the same job. Malformed AI output falls back automatically. |
+| **Voice Lot Assistant** (hero) | Mobile-first push-to-talk using the browser's Web Speech API (`SpeechRecognition` / `webkitSpeechRecognition`) with a **language selector** (English, Hindi, Kannada, Tamil, Telugu, Marathi, Bengali, Gujarati, Malayalam, Punjabi). Live transcript and waveform, "I understood" review card with highlighted entities, editable fields, health-score preview, photo capture/upload, typed fallback and one-tap sample observations. |
+| **AI extraction** | Provider-agnostic AI layer (Anthropic, OpenAI or Groq) with prompt templates, JSON extraction and zod validation. The model accepts **any language, any order and any wording**. Without a key, a deterministic rules engine does the same job: it understands free-form English lot talk ("tyre", "bonnet", "B12", "bee twelve", "2,847", spoken numbers like "twenty eight forty seven") plus Hindi/Hinglish/Marathi and core Kannada, Tamil and Telugu. Malformed AI output falls back automatically. |
 | **Manager command center** | Health band (healthy / needs attention / critical), five operational KPIs, live AI alerts with one-click actions, service bay snapshot and live activity feed over Socket.IO. |
 | **Interactive lot map** | Six rows × twelve stalls drawn like a real lot (painted stall lines, lanes, facing rows). Cars coloured by status, critical markers, filters, stock-number search and a details drawer. |
 | **Vehicle details** | Overview, condition, location strip, photos, inspection and service history, AI insights and a full activity timeline, with a 0–100 health score broken down by location, condition, photos, listing and service. |
@@ -158,7 +240,8 @@ transcript ──▶ aiService.extractObservation()
                  │                          parsers.extractJson()  (handles ```json fences, prose)
                  │                          parsers.validateObservation()  (zod + business rules)
                  │                          invalid or error ─▶ fall back to rules engine
-                 └─ no ──────────────────▶ demoEngine.extractObservation()  (deterministic)
+                 └─ no ──────────────────▶ multilingual.toEnglishTokens()  (Indic scripts, Hinglish, native digits)
+                                            demoEngine.extractObservation()  (deterministic)
                ──▶ voiceWorkflowService.previewObservation()
                      checks the vehicle exists, slot conflicts, simulates health score
                ──▶ "I understood" card (associate can edit) ──▶ Confirm
@@ -186,21 +269,49 @@ Example output (validated before anything is written):
 
 AI is also used for the days-to-sell narrative and the cross-store insight. In both cases the **facts are computed from the database** and the model only writes the explanation, so it cannot invent numbers or recommend price changes.
 
-## Demo flow (3–5 minutes)
+## Multilingual voice input
 
-Start from a fresh dataset: sign in as Manager → profile menu (top right) → **Reset demo data**.
+Associates can speak in their own language and in any order. There is no fixed phrase to memorise.
 
-1. **Lot Associate.** On the login page click **Continue as Lot Associate**. You land on the Voice Lot Assistant (works best on a phone or a narrow window).
-2. Tap the microphone and say, or tap the **Damage + inspection** sample:
-   > "Vehicle 2847 is in row B position 12. There is a scratch on the front bumper and the left rear tire looks low. Send it for inspection."
-3. LotFlow shows *Processing observation…* then **I understood**: vehicle #2847 (2024 Mahindra XUV700), Row B → Position 12 (moved from A4), front bumper → minor scratch (low), left rear tire → low pressure (medium), action *Inspection required*, health 99 → 81. Click **Confirm update**: ✓ Vehicle updated ✓ Inspection task created ✓ Service team notified.
-4. **Manager.** Profile menu → *Switch demo role → Manager* (or open a second browser window signed in as Manager before step 2 to watch it arrive live). The dashboard shows **Vehicle #2847 requires inspection** with a recommended bay, technician and time. Open the lot map: #2847 now sits in B12 in amber. Open the vehicle to show the health breakdown and activity timeline.
-5. **Service Advisor.** Switch to Service Advisor → **Service → Inspections** → **Create repair order** on #2847. LotFlow assigns a bay and technician and opens the repair order.
-6. In *Common parts for this model*, click **Front brake pad set**. Shortage detected: Whitefield 0, Koramangala 0, **Hebbal 12 available**. The AI recommends *Transfer 1 unit from Store C (Hebbal), 12 km, about 2 hours* with the alternative *Reschedule job* to a later slot via the scheduled 11:00 / 15:30 parts run (exact times depend on when you run the demo).
-7. Click **Transfer part**: ✓ Part transfer requested ✓ Bay assigned ✓ Technician assigned ✓ Customer status updated.
-8. Go to **Bays & schedule** to show the Gantt and the **AI scheduling recommendation** (reassign the technician on leave, defer the AC-compressor job until its part arrives, schedule the urgent brake job). Click **Apply recommendation** and point at idle time before → after.
-9. **Customer.** Open **Customers → Rohan Mehta → Open customer view** (or `/track/LF2847`): *Repair scheduled* with the estimated completion time.
-10. Optional extras: **Analytics** (#1732 is aging: 47 days vs 32 expected, 42% fewer photos, incomplete listing, back-row parking; apply the merchandising playbook), **AI actions** (apply any of the eight action types), **Sustainability**.
+### How it works
+
+1. **Pick the language you will speak** in the **Speaking** dropdown on the Voice Assistant page. Browsers recognise only one language at a time, so this choice is required for accurate transcription. It is remembered on the device and locked while recording. For mixed Hindi-English speech choose **Hindi**.
+2. The browser transcribes your speech (in the script of that language).
+3. The backend turns the transcript into a structured observation:
+   - **With `AI_API_KEY` set:** the model reads the text directly. It handles any language, any order, misheard words and split-up numbers.
+   - **Without a key:** `multilingual.js` first converts Indic scripts, Hinglish and native digits into English tokens, then the rules engine extracts the vehicle, location, issues and action.
+4. You review the "I understood" card, edit if needed and confirm, same as before.
+
+### Phrasings that work (all equivalent)
+
+| You say or type | Understood as |
+| --- | --- |
+| `Vehicle 2847 is in row B position 12, scratch on the front bumper, send it for inspection` | #2847 · B12 · front bumper scratch · inspection |
+| `2847 B12 front bumper scratch` | same |
+| `front bumper scratch, car 2847, row B spot 12` | same |
+| `stock number two eight four seven at bee twelve, tyre is flat` | #2847 · B12 · tyre flat |
+| `vehicle 2,847 ... 28 47 ... 2 8 4 7` | #2847 (commas and split digits are joined) |
+| `gaadi 2093 B row mein 12 number par, darwaze pe dent hai, service pe bhejo` (Hinglish) | #2093 · B12 · door dent · service |
+| `वाहन 2847 रो बी पोजीशन 12 पर है, आगे के बंपर पर स्क्रैच है, इंस्पेक्शन के लिए भेजो` (Hindi) | #2847 · B12 · front bumper scratch · inspection |
+| `ವಾಹನ ೨೮೪೭ ರೋ ಸಿ ೫ ಟೈರ್ ಪಂಕ್ಚರ್ ಇದೆ ಸರ್ವಿಸ್ ಕಳುಹಿಸಿ` (Kannada) | #2847 · C5 · tyre puncture · service |
+
+### Language coverage of the built-in (no-key) engine
+
+| Language | Coverage |
+| --- | --- |
+| English | Full, any phrasing |
+| Hindi, Hinglish (Roman script), Marathi | Full vocabulary for vehicle, row/position, parts, conditions and actions; number words 0–20 and the tens |
+| Kannada, Tamil, Telugu | Core vocabulary (vehicle, row, position, common parts, scratch/dent/puncture/broken, inspection, service, send, hold) |
+| Bengali, Gujarati, Malayalam, Punjabi, Odia | Native digits only. Set `AI_API_KEY` for full understanding |
+
+For full free-form understanding in **any** language, add an AI key (Groq has a free tier). The rules engine is the offline fallback, not a replacement for it.
+
+### Notes and limits
+
+- The browser's speech service (Chrome/Edge) needs an internet connection. Typed input needs none of this and works in any language through the AI path.
+- Speech engines sometimes write words in a different script from the one you expect (for example English words in Devanagari when Hindi is selected). The engine handles the common cases.
+- Row letters can be said as "B", "bee", "bravo" or in native script ("बी", "ಬಿ"), before or after the position.
+- Where the code lives: `frontend/src/pages/VoiceAssistantPage.tsx` (language selector), `frontend/src/hooks/useSpeechRecognition.ts`, `backend/src/services/ai/multilingual.js`, `demoEngine.js` and `promptTemplates.js`.
 
 ## Local setup: step by step
 
@@ -327,7 +438,7 @@ cd frontend && npm run preview
 | `CLIENT_URL` | yes in production | Allowed frontend origin(s), comma-separated. `localhost` and LAN origins are always allowed in development |
 | `DEMO_MODE` | no | `true` enables one-click demo logins and *Reset demo data* (default `true`) |
 | `AI_PROVIDER` | no | `anthropic`, `openai` or `groq` |
-| `AI_API_KEY` | no | Provider key. Empty = built-in rules engine |
+| `AI_API_KEY` | no | Provider key. Empty = built-in rules engine (English, Hindi/Hinglish/Marathi, core Kannada/Tamil/Telugu). Set it for any language and wording |
 | `AI_MODEL` | no | Model override (defaults: `claude-haiku-5-5`, `gpt-4o-mini`, `llama-3.3-70b-versatile`) |
 | `AI_BASE_URL` | no | Custom endpoint for OpenAI-compatible gateways |
 | `AI_TIMEOUT_MS` | no | Provider timeout before falling back (default `12000`) |
@@ -343,6 +454,8 @@ cd frontend && npm run preview
 | `VITE_DEV_PROXY_TARGET` | Optional, point the dev proxy at another backend |
 
 ## Deployment (Vercel + Render + MongoDB Atlas)
+
+**Current deployment:** frontend on Vercel at <https://lotflow-ai.vercel.app/>. Pushing to the connected GitHub branch redeploys it automatically.
 
 ### 1. Database: MongoDB Atlas
 
@@ -423,7 +536,7 @@ lotflow/
 │       ├── routes/         # index.js (all routes with auth, roles, validation)
 │       ├── controllers/    # auth, vehicle, voice, service, parts, analytics, alert, customer, system
 │       ├── services/
-│       │   ├── ai/         # aiService, promptTemplates, parsers, providers, demoEngine
+│       │   ├── ai/         # aiService, promptTemplates, parsers, providers, demoEngine, multilingual
 │       │   └── *.js        # voiceWorkflow, inspection, dispatch, parts, analytics, action, customer, health, socket, storage, activity
 │       ├── middleware/     # auth (JWT + RBAC), validate (zod), upload, errorHandler
 │       ├── utils/          # constants, time, ApiError, serviceSteps, logger
@@ -445,6 +558,22 @@ lotflow/
         └── utils/          # formatting, labels
 ```
 
+## Saving changes to GitHub
+
+From the project folder in **PowerShell** (put each command on one line; PowerShell does not accept a trailing `\`):
+
+```powershell
+git status                      # review what changed; .env and node_modules must NOT be listed
+git add .                       # or list specific files instead of "."
+git commit -m "Describe your change"
+git push
+```
+
+- `.env` files hold secrets and are ignored by `.gitignore`. Never commit them.
+- If `git push` is rejected ("fetch first"), run `git pull --rebase` and push again.
+- If git asks who you are: `git config --global user.name "Your Name"` and `git config --global user.email "you@example.com"`.
+- If sign-in fails, use `gh auth login` or a GitHub Personal Access Token instead of your password.
+
 ## Troubleshooting
 
 **"Cannot reach the LotFlow server" on the login page.** The backend is not running or crashed. Start it (`npm run dev` in `backend/`) and look at its terminal output. Check <http://localhost:5000/api/health>.
@@ -460,6 +589,9 @@ lotflow/
 - Allow microphone access when the browser asks. If you blocked it, click the padlock in the address bar → *Microphone → Allow* and reload.
 - The page must be served from `localhost` or HTTPS.
 - Chrome's speech service needs internet access. If it fails, the error banner offers **Type instead**, and the sample chips always work.
+- **Text comes out wrong or garbled?** Check the **Speaking** dropdown. It must match the language you are actually speaking (choose Hindi for Hindi-English mix). English words are mis-heard if the dropdown is on another language.
+- **"Cannot recognise the selected language".** Your browser does not support that language for speech. Pick another language or type the observation.
+- **Spoken text is captured but the card is empty or wrong.** Without an AI key the offline engine covers English, Hindi/Hinglish/Marathi and core Kannada/Tamil/Telugu. For other languages or very free-form speech, set `AI_PROVIDER` and `AI_API_KEY` in `backend/.env` and restart the backend.
 
 **CORS error in production.** `CLIENT_URL` on Render must exactly match the Vercel origin (no trailing slash). Multiple origins can be comma-separated.
 
@@ -471,7 +603,7 @@ lotflow/
 
 - Native DMS integration (Tekion ARC) instead of the simulated inventory feed
 - Computer vision on uploaded photos to grade damage and auto-fill the condition report
-- Multilingual voice (Hindi, Kannada, Tamil) and offline capture with background sync
+- Wider offline vocabulary for more Indian languages (Bengali, Gujarati, Malayalam, Punjabi) and offline capture with background sync
 - RFID / QR yard scanning to raise lot accuracy without manual reports
 - Optimisation-based dispatch (constraint solver) with technician certifications and customer wait-time promises
 - Real WhatsApp Business API messages and two-way customer replies
